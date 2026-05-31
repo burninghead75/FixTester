@@ -1,0 +1,30 @@
+# =========================================================
+# Sample FIX 4.2 test scenario — QuickFIX/J backed
+#
+# QuickFIX/J automatically handles:
+#   - Logon / Logout handshake
+#   - Heartbeat / TestRequest / ResendRequest
+#   - MsgSeqNum tracking
+#
+# CONNECT  : connects and blocks until Logon is complete
+# SEND     : provide tag 35 + application fields only
+#            session tags (8,9,10,34,49,52,56) are auto-filled by QFJ
+#            ${TIMESTAMP} is replaced at runtime
+# SLEEP    : pause in milliseconds
+# EXPECT   : wait for a message matching tag=value (default 5 s timeout)
+# DISCONNECT : sends Logout and closes connection
+# =========================================================
+
+CONNECT
+
+# --- New Order Single: Buy 100 AAPL @ 150.00 limit ---
+SEND 35=D|11=ORD-001|55=AAPL|54=1|38=100|40=2|44=150.00
+
+SLEEP 200
+
+# --- New Order Single: Sell 50 MSFT market ---
+SEND 35=D|11=ORD-002|55=MSFT|54=2|38=50|40=1
+
+SLEEP 500
+
+DISCONNECT

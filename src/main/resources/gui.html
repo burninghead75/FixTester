@@ -1,0 +1,460 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>FIX Client — ${CLIENT_ID}</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      background: #0d1117;
+      color: #e6edf3;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    /* ── Header ── */
+    header {
+      background: #161b22;
+      border-bottom: 1px solid #30363d;
+      padding: 9px 18px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-shrink: 0;
+    }
+    header h1 { font-size: 14px; font-weight: 600; color: #58a6ff; }
+    header h1 span { color: #e6edf3; }
+
+    .hdr-right { margin-left: auto; display: flex; align-items: center; gap: 10px; }
+
+    .dot {
+      width: 9px; height: 9px; border-radius: 50%;
+      background: #3d444d; transition: background .4s;
+      flex-shrink: 0;
+    }
+    .dot.on  { background: #3fb950; box-shadow: 0 0 6px #3fb95066; }
+    .dot.off { background: #f85149; }
+
+    #statusText { font-size: 12px; color: #8b949e; }
+
+    /* ── Layout ── */
+    main { display: flex; flex: 1; overflow: hidden; }
+
+    /* ── Left panel ── */
+    .left {
+      width: 380px; min-width: 260px; flex-shrink: 0;
+      display: flex; flex-direction: column;
+      border-right: 1px solid #30363d;
+      overflow-y: auto;
+    }
+
+    .section {
+      border-bottom: 1px solid #21262d;
+      padding: 12px 14px;
+    }
+
+    .section-title {
+      font-size: 10px; font-weight: 700; color: #484f58;
+      text-transform: uppercase; letter-spacing: .8px;
+      margin-bottom: 10px;
+    }
+
+    /* ── Session (credentials + connect) ── */
+    .cred-row { display: flex; gap: 8px; margin-bottom: 8px; }
+
+    .field-wrap { flex: 1; display: flex; flex-direction: column; gap: 3px; }
+    .field-wrap label { font-size: 11px; color: #8b949e; }
+    .field-wrap input {
+      background: #010409; border: 1px solid #30363d; border-radius: 5px;
+      color: #e6edf3; font-size: 13px; padding: 6px 9px; outline: none;
+      width: 100%; transition: border-color .15s;
+      font-family: 'Cascadia Code', 'Fira Code', monospace;
+    }
+    .field-wrap input:focus { border-color: #58a6ff; }
+    .field-wrap input::placeholder { color: #3d444d; }
+
+    .session-btns { display: flex; gap: 8px; }
+
+    .btn {
+      border-radius: 6px; font-size: 13px; font-weight: 500;
+      padding: 7px 14px; cursor: pointer; border: none;
+      transition: background .15s, opacity .15s; font-family: inherit;
+    }
+    .btn:active { opacity: .8; }
+    .btn:disabled { opacity: .35; cursor: not-allowed; }
+
+    .btn-connect    { flex:1; background: #238636; color: #fff; }
+    .btn-connect:not(:disabled):hover { background: #2ea043; }
+    .btn-disconnect { flex:1; background: #b62324; color: #fff; }
+    .btn-disconnect:not(:disabled):hover { background: #d1242f; }
+
+    /* ── Compose ── */
+    textarea#msgInput {
+      width: 100%; height: 110px;
+      background: #010409; border: 1px solid #30363d; border-radius: 5px;
+      color: #e6edf3; font-family: 'Cascadia Code','Fira Code','Consolas',monospace;
+      font-size: 12px; line-height: 1.65; padding: 9px 11px;
+      resize: vertical; outline: none; transition: border-color .15s;
+    }
+    textarea#msgInput:focus  { border-color: #58a6ff; }
+    textarea#msgInput::placeholder { color: #3d444d; }
+
+    .hint { font-size: 11px; color: #484f58; margin-top: 5px; }
+
+    .send-row { display: flex; gap: 8px; margin-top: 8px; }
+    .btn-send {
+      flex:1; background: #1f6feb; color: #fff;
+    }
+    .btn-send:not(:disabled):hover { background: #388bfd; }
+    .btn-secondary {
+      background: #21262d; color: #e6edf3;
+      border: 1px solid #30363d;
+    }
+    .btn-secondary:hover { background: #30363d; }
+
+    /* ── Presets ── */
+    .preset-group { margin-bottom: 10px; }
+    .preset-group-label {
+      font-size: 10px; color: #484f58; font-weight: 600;
+      text-transform: uppercase; letter-spacing: .6px;
+      margin-bottom: 5px;
+    }
+    .preset-grid { display: flex; flex-direction: column; gap: 3px; }
+
+    .pbtn {
+      display: flex; align-items: center; gap: 8px;
+      background: #161b22; border: 1px solid #21262d; border-radius: 4px;
+      color: #8b949e; font-size: 12px; padding: 5px 9px;
+      cursor: pointer; text-align: left; font-family: inherit;
+      transition: background .1s, border-color .1s, color .1s;
+    }
+    .pbtn:hover { background: #1c2128; border-color: #388bfd; color: #e6edf3; }
+    .ptag {
+      font-family: 'Cascadia Code','Fira Code',monospace;
+      font-size: 11px; color: #58a6ff; min-width: 36px; flex-shrink: 0;
+    }
+
+    /* ── Right panel: Log ── */
+    .right { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+
+    .log-header {
+      background: #161b22; border-bottom: 1px solid #30363d;
+      padding: 8px 16px;
+      display: flex; align-items: center; justify-content: space-between;
+      flex-shrink: 0;
+    }
+    .log-header-title {
+      font-size: 10px; font-weight: 700; color: #484f58;
+      text-transform: uppercase; letter-spacing: .8px;
+    }
+    .log-toolbar { display: flex; align-items: center; gap: 14px; }
+
+    .filters { display: flex; gap: 10px; }
+    .filters label {
+      display: flex; align-items: center; gap: 4px;
+      font-size: 11px; color: #8b949e; cursor: pointer; user-select: none;
+    }
+    .filters input[type=checkbox] { accent-color: #58a6ff; }
+
+    .btn-sm {
+      background: none; border: 1px solid #30363d; border-radius: 4px;
+      color: #8b949e; font-size: 11px; padding: 3px 9px;
+      cursor: pointer; font-family: inherit;
+    }
+    .btn-sm:hover { background: #21262d; color: #e6edf3; }
+
+    #log {
+      flex: 1; overflow-y: auto; padding: 4px 0;
+    }
+    #log::-webkit-scrollbar       { width: 5px; }
+    #log::-webkit-scrollbar-track { background: transparent; }
+    #log::-webkit-scrollbar-thumb { background: #30363d; border-radius: 3px; }
+    #log::-webkit-scrollbar-thumb:hover { background: #484f58; }
+
+    /* ── Log entries ── */
+    .entry {
+      display: flex; align-items: baseline; gap: 10px;
+      padding: 3px 14px;
+      border-left: 3px solid transparent;
+      font-family: 'Cascadia Code','Fira Code','Consolas',monospace;
+      font-size: 12px; line-height: 1.6;
+    }
+    .entry:hover { background: #161b22; }
+
+    .entry.recv  { border-left-color: #3fb950; }
+    .entry.sent  { border-left-color: #58a6ff; }
+    .entry.admin { border-left-color: #d29922; }
+    .entry.error { border-left-color: #f85149; }
+    .entry.info  { border-left-color: #8b949e; }
+
+    .e-time { color: #484f58; font-size: 11px; white-space: nowrap; min-width: 94px; flex-shrink: 0; }
+    .e-dir  { font-size: 11px; font-weight: 700; white-space: nowrap; min-width: 50px; flex-shrink: 0; }
+    .entry.recv  .e-dir { color: #3fb950; }
+    .entry.sent  .e-dir { color: #58a6ff; }
+    .entry.admin .e-dir { color: #d29922; }
+    .entry.error .e-dir { color: #f85149; }
+    .entry.info  .e-dir { color: #8b949e; }
+    .e-msg { color: #c9d1d9; word-break: break-all; }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>FIX Client &mdash; <span>${CLIENT_ID}</span></h1>
+  <div class="hdr-right">
+    <div class="dot" id="dot"></div>
+    <span id="statusText">Not connected</span>
+  </div>
+</header>
+
+<main>
+
+  <!-- ══ Left panel ══════════════════════════════════════════════════════ -->
+  <div class="left">
+
+    <!-- Session credentials + connect / disconnect -->
+    <div class="section">
+      <div class="section-title">Session</div>
+
+      <div class="cred-row">
+        <div class="field-wrap">
+          <label for="username">Username (tag 553)</label>
+          <input id="username" type="text" placeholder="optional" autocomplete="off">
+        </div>
+        <div class="field-wrap">
+          <label for="password">Password (tag 554)</label>
+          <input id="password" type="password" placeholder="optional" autocomplete="off">
+        </div>
+      </div>
+
+      <div class="session-btns">
+        <button class="btn btn-connect"    id="btnConnect"    onclick="doConnect()">Connect</button>
+        <button class="btn btn-disconnect" id="btnDisconnect" onclick="doDisconnect()" disabled>Disconnect</button>
+      </div>
+    </div>
+
+    <!-- Compose + send -->
+    <div class="section">
+      <div class="section-title">Send Message</div>
+
+      <textarea id="msgInput"
+        placeholder="35=D|11=ORD-001|55=AAPL|54=1|38=100|40=2|44=150.00"
+        spellcheck="false" autocomplete="off"
+      ></textarea>
+
+      <div class="hint">Use <code>|</code> as SOH separator &nbsp;·&nbsp; Ctrl+Enter to send</div>
+
+      <div class="send-row">
+        <button class="btn btn-send"      id="btnSend" onclick="sendMessage()" disabled>&#9654;&nbsp;Send</button>
+        <button class="btn btn-secondary"              onclick="clearInput()">Clear</button>
+      </div>
+    </div>
+
+    <!-- Presets -->
+    <div class="section">
+      <div class="section-title">Presets</div>
+      <div id="presetContainer"></div>
+    </div>
+
+  </div>
+
+  <!-- ══ Right panel: log ════════════════════════════════════════════════ -->
+  <div class="right">
+    <div class="log-header">
+      <span class="log-header-title">Message Log</span>
+      <div class="log-toolbar">
+        <div class="filters">
+          <label><input type="checkbox" id="fRecv"  checked> Recv</label>
+          <label><input type="checkbox" id="fSent"  checked> Sent</label>
+          <label><input type="checkbox" id="fAdmin" checked> Admin</label>
+          <label><input type="checkbox" id="fInfo"  checked> Info</label>
+        </div>
+        <label style="font-size:11px;color:#8b949e;cursor:pointer">
+          <input type="checkbox" id="autoScroll" checked> Follow
+        </label>
+        <button class="btn-sm" onclick="clearLog()">Clear</button>
+      </div>
+    </div>
+    <div id="log"></div>
+  </div>
+
+</main>
+
+<script>
+/* ══ Presets ═══════════════════════════════════════════════════════════════ */
+const PRESETS = [
+  {
+    group: 'Session',
+    items: [
+      { tag:'35=A', label:'Logon',           msg:'35=A|98=0|108=10' },
+      { tag:'35=5', label:'Logout',          msg:'35=5' },
+      { tag:'35=0', label:'Heartbeat',       msg:'35=0' },
+      { tag:'35=1', label:'Test Request',    msg:'35=1|112=TEST-1' },
+      { tag:'35=2', label:'Resend Request',  msg:'35=2|7=1|16=0' },
+      { tag:'35=4', label:'Sequence Reset',  msg:'35=4|123=Y|36=1' },
+    ]
+  },
+  {
+    group: 'Single Orders',
+    items: [
+      { tag:'35=D', label:'New Order — Limit Buy',    msg:'35=D|11=ORD-001|55=AAPL|54=1|38=100|40=2|44=150.00|21=1' },
+      { tag:'35=D', label:'New Order — Market Sell',  msg:'35=D|11=ORD-002|55=AAPL|54=2|38=100|40=1|21=1' },
+      { tag:'35=D', label:'New Order — Stop',         msg:'35=D|11=ORD-003|55=AAPL|54=1|38=100|40=3|99=148.00|21=1' },
+      { tag:'35=D', label:'New Order — IOC Limit',    msg:'35=D|11=ORD-004|55=AAPL|54=1|38=100|40=2|44=150.00|59=3|21=1' },
+      { tag:'35=F', label:'Cancel Request',           msg:'35=F|11=CXL-001|41=ORD-001|55=AAPL|54=1|38=100' },
+      { tag:'35=G', label:'Amend (Cancel/Replace)',   msg:'35=G|11=AMD-001|41=ORD-001|55=AAPL|54=1|38=150|40=2|44=151.00|21=1' },
+      { tag:'35=H', label:'Order Status Request',     msg:'35=H|11=ORD-001|54=1|55=AAPL' },
+      { tag:'35=q', label:'Order Mass Cancel Req',    msg:'35=q|11=MCR-001|530=1' },
+    ]
+  },
+  {
+    group: 'Execution Reports (server replies)',
+    items: [
+      { tag:'35=8', label:'Exec — New (Pending)',     msg:'35=8|11=ORD-001|17=EXEC-001|20=0|37=SRV-001|38=100|39=A|54=1|55=AAPL|150=A|151=100' },
+      { tag:'35=8', label:'Exec — Filled',            msg:'35=8|11=ORD-001|17=EXEC-002|20=0|31=150.00|32=100|37=SRV-001|38=100|39=2|54=1|55=AAPL|150=F|151=0' },
+      { tag:'35=8', label:'Exec — Cancelled',         msg:'35=8|11=ORD-001|17=EXEC-003|20=0|37=SRV-001|38=100|39=4|54=1|55=AAPL|150=4|151=100' },
+      { tag:'35=8', label:'Exec — Rejected',          msg:'35=8|11=ORD-001|17=EXEC-004|20=8|37=SRV-001|38=100|39=8|54=1|55=AAPL|58=Price out of range|103=5|150=8|151=0' },
+      { tag:'35=9', label:'Order Cancel Reject',      msg:'35=9|11=CXL-001|37=SRV-001|39=2|58=Too late to cancel|102=0' },
+    ]
+  },
+  {
+    group: 'Market Data',
+    items: [
+      { tag:'35=V', label:'MD Request — Subscribe',   msg:'35=V|262=MDR-001|263=1|264=0|265=0|267=2|269=0|269=1|146=1|55=AAPL' },
+      { tag:'35=V', label:'MD Request — Unsubscribe', msg:'35=V|262=MDR-001|263=2|264=0|265=0|267=1|269=0|146=1|55=AAPL' },
+      { tag:'35=W', label:'MD Snapshot',              msg:'35=W|262=MDR-001|268=2|269=0|270=150.00|271=1000|269=1|270=150.05|271=500' },
+    ]
+  },
+  {
+    group: 'Security',
+    items: [
+      { tag:'35=x', label:'Security List Request',    msg:'35=x|320=SLR-001|559=4' },
+      { tag:'35=c', label:'Security Definition Req',  msg:'35=c|320=SDR-001|55=AAPL|167=CS' },
+      { tag:'35=e', label:'Security Status Request',  msg:'35=e|324=SSR-001|55=AAPL|263=1' },
+    ]
+  },
+];
+
+const container = document.getElementById('presetContainer');
+PRESETS.forEach(group => {
+  const grpDiv = document.createElement('div');
+  grpDiv.className = 'preset-group';
+  grpDiv.innerHTML = `<div class="preset-group-label">${group.group}</div><div class="preset-grid" id="pg-${group.group}"></div>`;
+  container.appendChild(grpDiv);
+
+  const grid = grpDiv.querySelector('.preset-grid');
+  group.items.forEach(p => {
+    const btn = document.createElement('button');
+    btn.className = 'pbtn';
+    btn.innerHTML = `<span class="ptag">${p.tag}</span><span>${p.label}</span>`;
+    btn.onclick = () => { document.getElementById('msgInput').value = p.msg; };
+    grid.appendChild(btn);
+  });
+});
+
+/* ══ Session state ══════════════════════════════════════════════════════════ */
+let fixConnected = false;
+
+function setConnected(on) {
+  fixConnected = on;
+  document.getElementById('dot').className        = 'dot ' + (on ? 'on' : 'off');
+  document.getElementById('statusText').textContent = on ? 'FIX session active' : 'Not connected';
+  document.getElementById('btnConnect').disabled    = on;
+  document.getElementById('btnDisconnect').disabled = !on;
+  document.getElementById('btnSend').disabled       = !on;
+  addEntry('INFO', on ? 'FIX session established' : 'FIX session closed', 'info');
+}
+
+/* ══ SSE ════════════════════════════════════════════════════════════════════ */
+function connectSSE() {
+  const src = new EventSource('/events');
+  src.addEventListener('recv',      e => addEntry('RECV',  e.data, 'recv'));
+  src.addEventListener('sent',      e => addEntry('SENT',  e.data, 'sent'));
+  src.addEventListener('admin',     e => addEntry('ADMIN', e.data, 'admin'));
+  src.addEventListener('error-msg', e => addEntry('ERR',   e.data, 'error'));
+  src.addEventListener('session',   e => setConnected(e.data === 'connected'));
+  src.onerror = () => {
+    document.getElementById('dot').className = 'dot';
+    document.getElementById('statusText').textContent = 'Web server unreachable';
+  };
+}
+connectSSE();
+
+/* ══ Connect / Disconnect ═══════════════════════════════════════════════════ */
+function doConnect() {
+  const u = encodeURIComponent(document.getElementById('username').value.trim());
+  const p = encodeURIComponent(document.getElementById('password').value.trim());
+  document.getElementById('btnConnect').disabled = true;
+  document.getElementById('statusText').textContent = 'Connecting…';
+  fetch(`/connect?username=${u}&password=${p}`, { method: 'POST' })
+    .catch(e => addEntry('ERR', e.message, 'error'));
+}
+
+function doDisconnect() {
+  document.getElementById('btnDisconnect').disabled = true;
+  fetch('/disconnect', { method: 'POST' })
+    .catch(e => addEntry('ERR', e.message, 'error'));
+}
+
+/* ══ Send ═══════════════════════════════════════════════════════════════════ */
+function sendMessage() {
+  const txt = document.getElementById('msgInput').value.trim();
+  if (!txt) return;
+  fetch('/send', { method: 'POST', body: txt })
+    .then(r => { if (!r.ok) return r.text().then(t => addEntry('ERR', t, 'error')); })
+    .catch(e => addEntry('ERR', e.message, 'error'));
+}
+
+document.getElementById('msgInput').addEventListener('keydown', e => {
+  if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); sendMessage(); }
+});
+
+function clearInput() {
+  document.getElementById('msgInput').value = '';
+  document.getElementById('msgInput').focus();
+}
+
+/* ══ Log ════════════════════════════════════════════════════════════════════ */
+const FILTER_MAP = { recv: 'fRecv', sent: 'fSent', admin: 'fAdmin', info: 'fInfo' };
+
+function addEntry(dir, data, cls) {
+  const fid = FILTER_MAP[cls];
+  if (fid && !document.getElementById(fid).checked) return;
+
+  const log = document.getElementById('log');
+  const el  = document.createElement('div');
+  el.className = 'entry ' + cls;
+
+  const now = new Date();
+  const ts  = now.toLocaleTimeString('en-GB', { hour12: false })
+            + '.' + String(now.getMilliseconds()).padStart(3, '0');
+
+  el.innerHTML =
+    `<span class="e-time">${ts}</span>` +
+    `<span class="e-dir">[${dir}]</span>` +
+    `<span class="e-msg">${fmtMsg(esc(data))}</span>`;
+
+  log.appendChild(el);
+  if (document.getElementById('autoScroll').checked)
+    log.scrollTop = log.scrollHeight;
+}
+
+/* Highlight tag 35 value */
+function fmtMsg(s) {
+  return s.replace(/(35=[^|&lt;]+)/g, '<strong style="color:#e3b341">$1</strong>');
+}
+
+function esc(s) {
+  return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+function clearLog() { document.getElementById('log').innerHTML = ''; }
+</script>
+
+</body>
+</html>
